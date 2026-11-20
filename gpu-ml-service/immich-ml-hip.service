@@ -1,0 +1,22 @@
+# /etc/systemd/system/immich-ml-hip.service – Immich-compatible ML service on an AMD GPU (ROCm), rest forwarded to Immich's CPU ML.
+[Unit]
+Description=Immich ML on the GPU (HIP/ROCm: CLIP + faces), forwarding the rest to Immich's CPU ML
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kihip
+Group=kihip
+SupplementaryGroups=render video
+WorkingDirectory=/srv/ki-hip
+Environment=HOME=/srv/ki-hip
+Environment=LD_LIBRARY_PATH=/opt/rocm-gfx90c/rocblas/lib:/opt/rocm-gfx90c/lib
+Environment=KI_HIP_MODELLE=/srv/ki-hip/modelle
+Environment=KI_HIP_WEITER=http://immich-machine-learning:3003
+Environment=KI_HIP_FP16=1
+ExecStart=/srv/ki-hip/venv/bin/uvicorn immich_dienst:app --host 0.0.0.0 --port 3003 --workers 1 --log-level warning
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
