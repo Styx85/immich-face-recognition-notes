@@ -14,6 +14,8 @@ Environment=LD_LIBRARY_PATH=/opt/rocm-gfx90c/rocblas/lib:/opt/rocm-gfx90c/lib
 Environment=KI_HIP_MODELLE=/srv/ki-hip/modelle
 Environment=KI_HIP_WEITER=http://immich-machine-learning:3003
 Environment=KI_HIP_FP16=1
+# Immich 4.0 or newer: set to 1 (colour profiles to sRGB, like Immich's own ML service)
+Environment=KI_HIP_ICC=0
 ExecStart=/srv/ki-hip/venv/bin/uvicorn immich_dienst:app --host 0.0.0.0 --port 3003 --workers 1 --log-level warning
 Restart=on-failure
 RestartSec=10

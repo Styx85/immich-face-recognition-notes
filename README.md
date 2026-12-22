@@ -16,6 +16,13 @@ Tested with Immich 3.4.1 (server and machine-learning), PostgreSQL with VectorCh
 gfx90c), ROCm 10.1 (TheRock) with [gfx90c patches](https://github.com/Styx85/gfx90c-rocm), PyTorch 2.15 (ROCm).
 Code comments are in German.
 
+> **Immich 4.0 (released 18 Dec 2026):** not tested here yet. From comparing the source of 3.4.1 and 4.0.1:
+> - The ML protocol and the database tables used here are unchanged, and the API calls of `namen-zurueck.py` still exist.
+>   "Face detection → All" still deletes named people, so section 2 still applies.
+> - **GPU service (section 3): set `KI_HIP_ICC=1` with Immich 4.0 or newer.** Immich's own ML service now converts images
+>   with an embedded colour profile (e.g. Display P3) to sRGB first. With the switch on, the decoded pixels are identical
+>   to Immich 4.0.1's code; off (default) they match 3.x. Without it, embeddings can differ from the CPU service.
+
 ---
 
 ## 1. `antelopev2` vs. `buffalo_l` (face recognition model)
@@ -98,7 +105,9 @@ regular CPU ML container.
   `antelopev2`; letterbox, SCRFD decoding, NMS and Umeyama alignment copied from Immich so boxes and embeddings match.
 - **`immich_dienst.py`** – the service: CLIP and faces on the GPU, the rest (OCR, unknown models) forwarded. If more
   than `KI_HIP_GESICHT_MAX` (2) face requests are open, further ones go to the CPU service, so **GPU and CPU work in
-  parallel**. A hung GPU call (> 60 s) makes `/ping` return 503 and requests go to the CPU.
+  parallel**. A hung GPU call (> 60 s) makes `/ping` return 503 and requests go to the CPU. After
+  `KI_HIP_LEERLAUF` seconds without a request (default 600, 0 = never) the models are unloaded, because an iGPU shares the
+  host's RAM; the next request loads them again (4 to 11 s here).
 
 Configure Immich with two ML URLs, GPU service first, CPU service second (fallback), e.g. `machineLearning.urls =
 ["http://gpu-host:3003", "http://immich-machine-learning:3003"]`, and raise `job.faceDetection.concurrency` /
@@ -128,7 +137,8 @@ embedding cosine to 0.9966, for only 15 % speed.
   `%%d` in unit files). It has no effect on CLIP/faces here because they had no tuned entries.
 
 Model files: copy Immich's cached models (`/cache/clip/<model>/v2/` and `/cache/facial-recognition/<model>/v2/`)
-without the `cpu/` sub-folders. The service also needs `opencv-python-headless` in the same version as Immich (for
+without the `cpu/` sub-folders. Immich 4.0 uses the `v2` files by default, 3.4.1 used `main` unless configured; the GPU and
+the CPU service must use the same revision. The service also needs `opencv-python-headless` in the same version as Immich (for
 identical resizing/alignment), `fastapi`, `uvicorn`, `httpx`, `python-multipart`, `orjson`, `onnx`, `tokenizers`.
 Comparison tools: `clip_vergleich.py`, `gesichter_vergleich.py` (GPU vs. CPU service on your own photos).
 

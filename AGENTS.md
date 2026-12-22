@@ -32,7 +32,10 @@ Code comments and identifiers are German; `README.md` is English.
 - `namen-zurueck.py` refuses to run while the `faceDetection`/`facialRecognition` queues are busy and checks that the
   API key belongs to the owner of the names. Keep these checks.
 - Schema assumptions are for **Immich 3.4** (`person` keyed by `personGroupId` + `ownerId`, `asset_face.personGroupId`).
-  Check the schema before using it with another version.
+  Check the schema before using it with another version (unchanged in 4.0.1 by source comparison, not tested).
+- **Immich 4.0:** its ML service converts embedded colour profiles to sRGB (`immich_ml/models/transforms.py`). Set
+  `KI_HIP_ICC=1` for the GPU service with 4.0 or newer, keep `0` with 3.x. Run the
+  comparison tools with the same variable (`KI_HIP_ICC=1 python …`), they do not read the systemd unit.
 - The GPU service must return **the same boxes and embeddings as Immich's CPU service** – embeddings from both end up in
   the same database and are clustered together. Run `gesichter_vergleich.py` / `clip_vergleich.py` after any change;
   expected: identical face count and boxes, cosine ≥ 0.9999 (faces fp32), ≥ 0.99999 (CLIP fp16).

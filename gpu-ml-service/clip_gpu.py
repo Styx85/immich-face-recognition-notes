@@ -7,19 +7,24 @@ context_length). Die Graphen laufen über onnx_torch.GraphRunner.
 from __future__ import annotations
 
 import json
+import os
 import threading
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 import orjson
 import torch
-from PIL import Image
+from PIL import Image, ImageCms
 from tokenizers import Tokenizer
 
 from onnx_torch import GraphRunner
 
 _RESAMPLING = {r.name.lower(): r for r in Image.Resampling}
+# Immich ab 4.0 rechnet eingebettete Farbprofile (z. B. Display P3) nach sRGB um, 3.x nicht. Muss zum CPU-Dienst passen.
+_ICC = os.environ.get("KI_HIP_ICC", "0") == "1"
+_SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 
 
 def serialize(arr: np.ndarray) -> str:
@@ -29,7 +34,18 @@ def serialize(arr: np.ndarray) -> str:
 def decode(image_bytes: bytes) -> Image.Image:
     img = Image.open(BytesIO(image_bytes))
     img.load()
-    return img if img.mode == "RGB" else img.convert("RGB")
+    icc = img.info.get("icc_profile")
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    if _ICC and icc:
+        img = _nach_srgb(icc).apply_in_place(img)
+        img.info.pop("icc_profile", None)
+    return img
+
+
+@lru_cache
+def _nach_srgb(icc: bytes) -> ImageCms.ImageCmsTransform:
+    return ImageCms.buildTransform(ImageCms.ImageCmsProfile(BytesIO(icc)), _SRGB, "RGB", "RGB")
 
 
 class ClipModell:

@@ -2,6 +2,7 @@
 Aufruf: python gesichter_vergleich.py <ml-url> <bilder-ordner> [fp32|fp16] [modell=antelopev2]
 (ohne fp32/fp16: Erkennung fp16, Merkmale fp32)
 Für jedes Bild: CPU-Antwort über /predict (minScore 0,7 wie Immich), GPU lokal; Gesichter per IoU >= 0,5 gepaart.
+Mit Immich ab 4.0 wie der Dienst mit KI_HIP_ICC=1 aufrufen (Farbprofile nach sRGB).
 """
 import json
 import os
@@ -13,8 +14,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
 
+from clip_gpu import decode
 from gesichter_gpu import GesichtModell
 
 URL, ORDNER = sys.argv[1].rstrip("/"), Path(sys.argv[2])
@@ -54,7 +55,7 @@ dt = {"fp16": (torch.float16, torch.float16), "fp32": (torch.float32, torch.floa
 m = GesichtModell(Path(os.environ.get("KI_HIP_GESICHTER", "/srv/ki-hip/gesichter")) / MODELL, "cuda", *dt)
 print(f"{MODELL} geladen in {time.time() - t:.1f} s ({GENAU})", flush=True)
 bilder = sorted(p for p in ORDNER.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png"))
-rgb0 = np.asarray(Image.open(bilder[0]).convert("RGB"))
+rgb0 = np.asarray(decode(bilder[0].read_bytes()))
 for _ in range(2):
     m.analyse(rgb0, MIN_SCORE)   # aufwärmen
 torch.cuda.synchronize()
@@ -67,7 +68,7 @@ for p in bilder:
     c = cpu(data)
     t_cpu += time.time() - t
     t = time.time()
-    rgb = np.asarray(Image.open(p).convert("RGB"))
+    rgb = np.asarray(decode(data))
     g = m.analyse(rgb, MIN_SCORE)
     t_gpu += time.time() - t
     n_cpu, n_gpu = n_cpu + len(c), n_gpu + len(g)
